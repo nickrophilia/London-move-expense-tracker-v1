@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Relocation Tracker</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans,system-ui,sans-serif);font-size:14px;color:var(--color-text-primary,#222);background:transparent;padding:1rem}
+h1{font-size:20px;font-weight:500;margin-bottom:4px}
+.subtitle{font-size:13px;color:var(--color-text-secondary,#666);margin-bottom:1.25rem}
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:1.5rem}
+.metric{background:var(--color-background-secondary,#f5f5f5);border-radius:8px;padding:12px 14px}
+.metric-label{font-size:11px;color:var(--color-text-secondary,#888);margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px}
+.metric-val{font-size:18px;font-weight:500;color:var(--color-text-primary,#222)}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.controls select{font-size:13px;padding:5px 8px;border:0.5px solid var(--color-border-tertiary,#ccc);border-radius:6px;background:var(--color-background-primary,#fff);color:var(--color-text-primary,#222)}
+.btn{padding:6px 14px;border:0.5px solid var(--color-border-secondary,#aaa);border-radius:6px;background:transparent;color:var(--color-text-primary,#222);cursor:pointer;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--color-background-secondary,#f5f5f5)}
+.btn.primary{background:#185FA5;color:#fff;border-color:#185FA5}.btn.primary:hover{background:#0c447c}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:.5rem}
+th{text-align:left;padding:7px 8px;border-bottom:1px solid var(--color-border-tertiary,#ddd);font-weight:500;font-size:11px;color:var(--color-text-secondary,#888);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+td{padding:5px 8px;border-bottom:0.5px solid var(--color-border-tertiary,#eee);vertical-align:middle}
+tr.april td{background:#f0faf3}tr.may td{background:#fffdf0}tr.june td{background:#f0f6ff}
+tr.april:hover td{background:#e0f2e8}tr.may:hover td{background:#fff8d9}tr.june:hover td{background:#e0edff}
+tr.paid-row td{opacity:.7}
+.subtotal-row td{font-weight:500;background:var(--color-background-secondary,#f5f5f5)!important;font-size:12px;border-top:1px solid var(--color-border-tertiary,#ddd)}
+.grand-total td{font-weight:500;background:var(--color-background-tertiary,#eee)!important;border-top:2px solid var(--color-border-primary,#bbb);font-size:13px}
+.cat-header td{font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--color-text-secondary,#888);background:var(--color-background-secondary,#f5f5f5)!important;padding:4px 8px}
+.act-btn{background:none;border:none;cursor:pointer;padding:3px 5px;border-radius:4px;font-size:12px;color:var(--color-text-secondary,#888)}
+.act-btn:hover{color:var(--color-text-primary,#222);background:var(--color-background-secondary,#f5f5f5)}
+.month-badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:500}
+.badge-april{background:#d4edda;color:#1a5c2e}.badge-may{background:#fff3cd;color:#7d5c00}.badge-june{background:#cce5ff;color:#0c3d6e}
+.split-pill{display:inline-block;padding:1px 6px;border-radius:8px;font-size:10px;margin:1px;white-space:nowrap}
+.pill-tjad{background:#EEEDFE;color:#3C3489}.pill-nicholas{background:#E1F5EE;color:#085041}.pill-company{background:#FAECE7;color:#712B13}.pill-everyone{background:#F1EFE8;color:#444441}.pill-wolfgang{background:#FBEAF0;color:#4B1528}
+.paid-badge{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:8px;font-size:10px;font-weight:500;background:#d4edda;color:#1a5c2e}
+.unpaid-badge{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:8px;font-size:10px;color:var(--color-text-secondary,#888);background:var(--color-background-secondary,#eee)}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:1000}
+.modal{background:var(--color-background-primary,#fff);border-radius:12px;padding:1.25rem 1.5rem;width:min(520px,95vw);max-height:90vh;overflow-y:auto;border:0.5px solid var(--color-border-tertiary,#ddd)}
+.modal h3{font-size:15px;font-weight:500;margin-bottom:1rem}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1rem}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group.full{grid-column:1/-1}
+.form-group label{font-size:11px;font-weight:500;color:var(--color-text-secondary,#888);text-transform:uppercase;letter-spacing:.4px}
+.form-group input,.form-group select,.form-group textarea{border:0.5px solid var(--color-border-tertiary,#ccc);border-radius:6px;padding:7px 10px;font-size:13px;background:var(--color-background-primary,#fff);color:var(--color-text-primary,#222)}
+.form-group textarea{resize:vertical;min-height:60px}
+.modal-btns{display:flex;justify-content:flex-end;gap:8px}
+.diff-pos{color:#1D9E75;font-size:10px}.diff-neg{color:#E24B4A;font-size:10px}
+.monthly-card{margin-bottom:1.2rem;padding:14px 16px;border:0.5px solid var(--color-border-tertiary,#ddd);border-radius:10px}
+.person-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:13px;border-bottom:0.5px solid var(--color-border-tertiary,#eee)}
+.person-row:last-child{border-bottom:none}
+.pending-block{background:var(--color-background-secondary,#f5f5f5);border-radius:6px;padding:8px 12px;font-size:12px;color:var(--color-text-secondary,#666);margin-top:8px}
+.tab-bar{display:flex;gap:4px;margin-bottom:1rem;flex-wrap:wrap}
+.tab{padding:5px 14px;border:0.5px solid var(--color-border-tertiary,#ccc);border-radius:20px;cursor:pointer;font-size:13px;background:transparent;color:var(--color-text-secondary,#777)}
+.tab.active{background:#185FA5;color:#fff;border-color:#185FA5}
+</style>
+</head>
+<body>
+<h1>London Relocation Tracker</h1>
+<p class="subtitle">All amounts in SGD (S$)</p>
+
+<div class="summary-grid" id="summaryGrid"></div>
+
+<div class="tab-bar">
+  <button class="tab active" onclick="switchTab('table',this)">All expenses</button>
+  <button class="tab" onclick="switchTab('monthly',this)">Monthly summary</button>
+</div>
+
+<div id="tabTable">
+  <div class="controls">
+    <select id="filterMonth"><option value="">All months</option><option>April</option><option>May</option><option>June</option></select>
+    <select id="filterCat"><option value="">All categories</option></select>
+    <select id="filterWho"><option value="">All people</option></select>
+    <select id="filterPaid"><option value="">All statuses</option><option value="paid">Paid</option><option value="unpaid">Unpaid</option></select>
+    <button class="btn primary" onclick="openModal()">+ Add expense</button>
+  </div>
+  <div id="tableContainer"></div>
+</div>
+
+<div id="tabMonthly" style="display:none"></div>
+<div id="modalEl" style="display:none"></div>
+
+<script>
+const STORAGE_KEY='reloc_tracker_v4';
+const MONTHS=['April','May','June'];
+
+const DEFAULT_DATA=[
+  {id:1,category:'Shipping',purpose:'Initial Costing for storage',location:'London',who:'Everyone',month:'April',estimated:5700,final:5700,paid:true,notes:'',
+   splits:[{who:'Tjad',amount:5700,note:''}]},
+  {id:2,category:'Shipping',purpose:'Insurance',location:'London',who:'Everyone',month:'April',estimated:1700,final:null,paid:false,notes:'',
+   splits:[{who:'Tjad',amount:1700,note:''}]},
+  {id:3,category:'Shipping',purpose:'Additional',location:'London',who:'Everyone',month:'May',estimated:4000,final:null,paid:false,notes:'',
+   splits:[{who:'Tjad',amount:4000,note:''}]},
+  {id:4,category:'Flights',purpose:'Premium Economy British Airways — Tjad',location:'London',who:'Tjad',month:'May',estimated:3000,final:null,paid:false,notes:'Economy portion covered by company; Tjad pays premium difference',
+   splits:[{who:'Company',amount:2000,note:'Economy fare'},{who:'Tjad',amount:1000,note:'Premium upgrade'}]},
+  {id:5,category:'Flights',purpose:'Premium Economy British Airways — Nicholas',location:'London',who:'Nicholas',month:'May',estimated:6000,final:null,paid:false,notes:'Nicholas pays in full',
+   splits:[{who:'Nicholas',amount:6000,note:'Full fare'}]},
+  {id:6,category:'Flights (Pet)',purpose:'Pet — Wolfgang',location:'London',who:'Wolfgang',month:'May',estimated:9000,final:null,paid:false,notes:'',
+   splits:[{who:'Tjad',amount:9000,note:''}]},
+  {id:7,category:'AirBnb',purpose:'AirBnb',location:'London',who:'Everyone',month:'June',estimated:7000,final:null,paid:false,notes:'Nicholas pays half',
+   splits:[{who:'Tjad',amount:3500,note:'50%'},{who:'Nicholas',amount:3500,note:'50%'}]},
+  {id:8,category:'Accommodation',purpose:'Deposit (5 weeks rent + 1 month prepayment)',location:'London',who:'Everyone',month:'June',estimated:8000,final:null,paid:false,notes:'Assuming S$3k/month rent. Nicholas pays 20%.',
+   splits:[{who:'Tjad',amount:6400,note:'80%'},{who:'Nicholas',amount:1600,note:'20%'}]},
+  {id:9,category:'Accommodation',purpose:'Furniture',location:'London',who:'Everyone',month:'June',estimated:10000,final:null,paid:false,notes:'Nicholas pays 20%.',
+   splits:[{who:'Tjad',amount:8000,note:'80%'},{who:'Nicholas',amount:2000,note:'20%'}]},
+  {id:10,category:'Accommodation',purpose:'May Rent',location:'Singapore',who:'Everyone',month:'May',estimated:6000,final:null,paid:false,notes:'Nicholas pays S$1,000.',
+   splits:[{who:'Tjad',amount:5000,note:'S$5k'},{who:'Nicholas',amount:1000,note:'S$1k'}]},
+  {id:11,category:'Taxes',purpose:'Singapore taxes',location:'—',who:'Tjad',month:'May',estimated:30000,final:null,paid:false,notes:'',
+   splits:[{who:'Tjad',amount:30000,note:''}]},
+  {id:12,category:'Accommodation',purpose:'April Rent',location:'Singapore',who:'Everyone',month:'April',estimated:6000,final:null,paid:false,notes:'Nicholas pays S$1,000.',
+   splits:[{who:'Tjad',amount:5000,note:'S$5k'},{who:'Nicholas',amount:1000,note:'S$1k'}]},
+];
+
+let nextId=13;
+function loadData(){
+  try{const raw=localStorage.getItem(STORAGE_KEY);if(raw){const d=JSON.parse(raw);nextId=d.nextId||13;return d.rows;}}catch(e){}
+  return DEFAULT_DATA.map(r=>({...r,splits:(r.splits||[]).map(s=>({...s}))}));
+}
+function saveData(rows){try{localStorage.setItem(STORAGE_KEY,JSON.stringify({rows,nextId}));}catch(e){}}
+let rows=loadData();
+
+function fmt(n){if(n==null||n===''||isNaN(n))return'—';return'S$'+Number(n).toLocaleString();}
+function num(v){const n=parseFloat(v);return isNaN(n)?null:n;}
+function esc(s){if(!s)return'';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function getCategories(){return[...new Set(rows.map(r=>r.category))]}
+function getWho(){return[...new Set(rows.map(r=>r.who))]}
+function pillClass(w){const m={Tjad:'tjad',Nicholas:'nicholas',Wolfgang:'wolfgang',Company:'company',Everyone:'everyone'};return'pill-'+(m[w]||'everyone');}
+
+function personSplitTotals(mRows){
+  const totals={};
+  mRows.forEach(r=>{
+    (r.splits||[]).forEach(s=>{totals[s.who]=(totals[s.who]||0)+s.amount;});
+    if(!r.splits||!r.splits.length) totals['Tjad']=(totals['Tjad']||0)+(r.estimated||0);
+  });
+  return totals;
+}
+
+function renderSummary(){
+  const totalEst=rows.reduce((s,r)=>s+(r.estimated||0),0);
+  const totalPaid=rows.filter(r=>r.paid).reduce((s,r)=>s+(r.final??r.estimated??0),0);
+  const totalUnpaid=rows.filter(r=>!r.paid).reduce((s,r)=>s+(r.estimated||0),0);
+  const byPerson={};
+  rows.forEach(r=>{
+    (r.splits||[]).forEach(s=>{byPerson[s.who]=(byPerson[s.who]||0)+s.amount;});
+    if(!r.splits||!r.splits.length) byPerson['Tjad']=(byPerson['Tjad']||0)+(r.estimated||0);
+  });
+  let html=`
+    <div class="metric"><div class="metric-label">Total estimated</div><div class="metric-val">${fmt(totalEst)}</div></div>
+    <div class="metric"><div class="metric-label">Already paid</div><div class="metric-val" style="color:#1D9E75">${fmt(totalPaid)}</div></div>
+    <div class="metric"><div class="metric-label">Still to pay</div><div class="metric-val" style="color:#E24B4A">${fmt(totalUnpaid)}</div></div>`;
+  ['Tjad','Nicholas','Wolfgang','Company'].forEach(p=>{
+    if(byPerson[p]) html+=`<div class="metric"><div class="metric-label">${p}</div><div class="metric-val">${fmt(byPerson[p])}</div></div>`;
+  });
+  document.getElementById('summaryGrid').innerHTML=html;
+}
+
+function filteredRows(){
+  const m=document.getElementById('filterMonth').value;
+  const c=document.getElementById('filterCat').value;
+  const w=document.getElementById('filterWho').value;
+  const p=document.getElementById('filterPaid').value;
+  return rows.filter(r=>
+    (!m||r.month===m)&&(!c||r.category===c)&&(!w||r.who===w)&&
+    (!p||(p==='paid'?r.paid:!r.paid))
+  );
+}
+
+function renderTable(){
+  const fr=filteredRows();
+  const cats=[...new Set(fr.map(r=>r.category))];
+  let html='<table><thead><tr><th></th><th>Purpose</th><th>Location</th><th>Who</th><th>Month</th><th>Split</th><th>Estimated</th><th>Final Cost</th><th>Paid</th><th>Notes</th><th></th></tr></thead><tbody>';
+  let grandEst=0,grandFin=0,grandFinCount=0,grandPaid=0;
+  cats.forEach(cat=>{
+    const catRows=fr.filter(r=>r.category===cat);
+    html+=`<tr class="cat-header"><td colspan="11">${cat}</td></tr>`;
+    catRows.forEach(r=>{
+      const mc=({April:'april',May:'may',June:'june'})[r.month]||'';
+      const paidClass=r.paid?' paid-row':'';
+      const diff=r.final!=null?(r.final-r.estimated):null;
+      const splitHtml=(r.splits||[]).map(s=>`<span class="split-pill ${pillClass(s.who)}">${s.who}: ${fmt(s.amount)}${s.note?' ('+s.note+')':''}</span>`).join('');
+      const paidAmt=r.paid?(r.final??r.estimated):null;
+      html+=`<tr class="${mc}${paidClass}">
+        <td></td>
+        <td>${esc(r.purpose)}</td>
+        <td>${esc(r.location)}</td>
+        <td>${esc(r.who)}</td>
+        <td><span class="month-badge badge-${(r.month||'').toLowerCase()}">${r.month}</span></td>
+        <td style="max-width:180px;white-space:normal">${splitHtml||'<span style="color:var(--color-text-secondary);font-size:11px">—</span>'}</td>
+        <td>${fmt(r.estimated)}</td>
+        <td>${r.final!=null?fmt(r.final):'<span style="color:var(--color-text-secondary);font-size:11px">—</span>'}${diff!=null?`<br><span class="${diff>0?'diff-neg':'diff-pos'}">${diff>=0?'+':''}${fmt(diff)}</span>`:''}</td>
+        <td style="white-space:nowrap">
+          ${r.paid
+            ?`<span class="paid-badge">✓ ${fmt(paidAmt)}</span>`
+            :`<span class="unpaid-badge">pending</span>`}
+        </td>
+        <td style="max-width:130px;white-space:normal;font-size:11px;color:var(--color-text-secondary)">${esc(r.notes||'')}</td>
+        <td style="white-space:nowrap">
+          <button class="act-btn" onclick="togglePaid(${r.id})" title="${r.paid?'Mark unpaid':'Mark paid'}" style="color:${r.paid?'#E24B4A':'#1D9E75'}">${r.paid?'↩':'✓'}</button>
+          <button class="act-btn" onclick="editRow(${r.id})" title="Edit">✎</button>
+          <button class="act-btn" onclick="deleteRow(${r.id})" title="Delete" style="color:#E24B4A">✕</button>
+        </td>
+      </tr>`;
+      grandEst+=(r.estimated||0);
+      if(r.final!=null){grandFin+=r.final;grandFinCount++;}
+      if(r.paid) grandPaid+=(r.final??r.estimated??0);
+    });
+    const subEst=catRows.reduce((s,r)=>s+(r.estimated||0),0);
+    const subFin=catRows.filter(r=>r.final!=null).reduce((s,r)=>s+(r.final||0),0);
+    const subFinCount=catRows.filter(r=>r.final!=null).length;
+    const subPaid=catRows.filter(r=>r.paid).reduce((s,r)=>s+(r.final??r.estimated??0),0);
+    const subPaidCount=catRows.filter(r=>r.paid).length;
+    html+=`<tr class="subtotal-row"><td></td><td colspan="4" style="font-size:11px;color:var(--color-text-secondary)">Subtotal — ${cat}</td><td></td><td>${fmt(subEst)}</td><td>${subFinCount>0?fmt(subFin):'—'}</td><td style="font-size:11px;color:#1D9E75">${subPaidCount>0?fmt(subPaid)+' paid':'—'}</td><td colspan="2"></td></tr>`;
+  });
+  html+=`<tr class="grand-total"><td></td><td colspan="4">Grand Total</td><td></td><td>${fmt(grandEst)}</td><td>${grandFinCount>0?fmt(grandFin):'—'}</td><td style="color:#1D9E75">${grandPaid>0?fmt(grandPaid)+' paid':'—'}</td><td colspan="2"></td></tr>`;
+  html+='</tbody></table>';
+  document.getElementById('tableContainer').innerHTML=html;
+}
+
+function togglePaid(id){
+  const r=rows.find(x=>x.id===id);
+  if(!r)return;
+  r.paid=!r.paid;
+  render();
+}
+
+function renderMonthly(){
+  let html='';
+  MONTHS.forEach(m=>{
+    const mRows=rows.filter(r=>r.month===m);
+    if(!mRows.length)return;
+    const est=mRows.reduce((s,r)=>s+(r.estimated||0),0);
+    const paid=mRows.filter(r=>r.paid).reduce((s,r)=>s+(r.final??r.estimated??0),0);
+    const unpaid=mRows.filter(r=>!r.paid).reduce((s,r)=>s+(r.estimated||0),0);
+    const pending=mRows.filter(r=>!r.paid);
+    const byPerson=personSplitTotals(mRows);
+    const paidByPerson=personSplitTotals(mRows.filter(r=>r.paid));
+
+    html+=`<div class="monthly-card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
+        <span class="month-badge badge-${m.toLowerCase()}">${m}</span>
+        <span style="font-size:14px;font-weight:500">Estimated: ${fmt(est)}</span>
+        ${paid>0?`<span class="paid-badge">✓ ${fmt(paid)} paid</span>`:''}
+        ${unpaid>0?`<span style="font-size:12px;color:#E24B4A">S$${unpaid.toLocaleString()} remaining</span>`:''}
+      </div>
+      <div style="margin-bottom:8px">
+        <div style="font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.4px;color:var(--color-text-secondary);margin-bottom:6px">Contribution by person</div>`;
+
+    Object.entries(byPerson).sort((a,b)=>b[1]-a[1]).forEach(([person,amt])=>{
+      const pct=est>0?Math.round(amt/est*100):0;
+      const paidAmt=paidByPerson[person]||0;
+      const paidPct=amt>0?Math.round(paidAmt/amt*100):0;
+      const barColor={Tjad:'#534AB7',Nicholas:'#0F6E56',Company:'#993C1D',Wolfgang:'#993556'}[person]||'#888';
+      html+=`<div class="person-row">
+        <div style="display:flex;align-items:center;gap:5px;min-width:90px">
+          <span class="split-pill ${pillClass(person)}">${person}</span>
+        </div>
+        <div style="flex:1;margin:0 10px;height:6px;background:var(--color-background-secondary,#eee);border-radius:3px;overflow:hidden">
+          <div style="width:${pct}%;height:100%;background:${barColor};border-radius:3px"></div>
+        </div>
+        <span style="font-size:12px;font-weight:500;min-width:80px;text-align:right">${fmt(amt)}</span>
+        <span style="font-size:11px;color:var(--color-text-secondary);min-width:28px;text-align:right;margin-left:5px">${pct}%</span>
+        ${paidAmt>0?`<span class="paid-badge" style="margin-left:6px;font-size:10px">✓${fmt(paidAmt)}</span>`:`<span style="font-size:10px;color:var(--color-text-secondary);margin-left:6px">unpaid</span>`}
+      </div>`;
+    });
+
+    html+='</div>';
+    if(pending.length){
+      html+=`<div class="pending-block"><b>Unpaid (${pending.length}):</b> `;
+      html+=pending.map(r=>`${esc(r.purpose)} <span style="color:#185FA5">${fmt(r.estimated)}</span>`).join(' &middot; ');
+      html+='</div>';
+    }
+    html+='</div>';
+  });
+
+  // Overall totals
+  const overall={};
+  rows.forEach(r=>{
+    (r.splits||[]).forEach(s=>{overall[s.who]=(overall[s.who]||0)+s.amount;});
+    if(!r.splits||!r.splits.length) overall['Tjad']=(overall['Tjad']||0)+(r.estimated||0);
+  });
+  const overallPaid={};
+  rows.filter(r=>r.paid).forEach(r=>{
+    (r.splits||[]).forEach(s=>{overallPaid[s.who]=(overallPaid[s.who]||0)+s.amount;});
+    if(!r.splits||!r.splits.length) overallPaid['Tjad']=(overallPaid['Tjad']||0)+(r.final??r.estimated??0);
+  });
+  const grandTotal=Object.values(overall).reduce((s,v)=>s+v,0);
+  html+=`<div class="monthly-card" style="border-color:var(--color-border-primary,#bbb)">
+    <div style="font-size:14px;font-weight:500;margin-bottom:10px">Overall total by person</div>`;
+  Object.entries(overall).sort((a,b)=>b[1]-a[1]).forEach(([person,amt])=>{
+    const pct=grandTotal>0?Math.round(amt/grandTotal*100):0;
+    const paidAmt=overallPaid[person]||0;
+    const barColor={Tjad:'#534AB7',Nicholas:'#0F6E56',Company:'#993C1D',Wolfgang:'#993556'}[person]||'#888';
+    html+=`<div class="person-row">
+      <div style="display:flex;align-items:center;gap:5px;min-width:90px"><span class="split-pill ${pillClass(person)}">${person}</span></div>
+      <div style="flex:1;margin:0 10px;height:6px;background:var(--color-background-secondary,#eee);border-radius:3px;overflow:hidden">
+        <div style="width:${pct}%;height:100%;background:${barColor};border-radius:3px"></div>
+      </div>
+      <span style="font-size:12px;font-weight:500;min-width:80px;text-align:right">${fmt(amt)}</span>
+      <span style="font-size:11px;color:var(--color-text-secondary);min-width:28px;text-align:right;margin-left:5px">${pct}%</span>
+      ${paidAmt>0?`<span class="paid-badge" style="margin-left:6px;font-size:10px">✓${fmt(paidAmt)}</span>`:`<span style="font-size:10px;color:var(--color-text-secondary);margin-left:6px">unpaid</span>`}
+    </div>`;
+  });
+  html+='</div>';
+  document.getElementById('tabMonthly').innerHTML=html;
+}
+
+function updateFilterOptions(){
+  const cf=document.getElementById('filterCat'),wf=document.getElementById('filterWho');
+  const cv=cf.value,wv=wf.value;
+  cf.innerHTML='<option value="">All categories</option>'+getCategories().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  wf.innerHTML='<option value="">All people</option>'+getWho().map(w=>`<option value="${esc(w)}">${esc(w)}</option>`).join('');
+  cf.value=cv;wf.value=wv;
+}
+
+function render(){saveData(rows);renderSummary();renderTable();renderMonthly();updateFilterOptions();}
+
+let editingId=null;
+function openModal(id){
+  editingId=id||null;
+  const row=id?rows.find(r=>r.id===id):{category:'',purpose:'',location:'London',who:'Everyone',month:'May',estimated:'',final:'',paid:false,notes:'',splits:[]};
+  const cats=getCategories();
+  window._splits=JSON.parse(JSON.stringify(row.splits||[]));
+  document.getElementById('modalEl').style.display='block';
+  document.getElementById('modalEl').innerHTML=`
+  <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+    <div class="modal">
+      <h3>${id?'Edit expense':'Add expense'}</h3>
+      <div class="form-grid">
+        <div class="form-group"><label>Category</label><input type="text" id="f_cat" value="${esc(row.category)}" list="catList"><datalist id="catList">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+        <div class="form-group"><label>Month</label><select id="f_month">${MONTHS.map(m=>`<option ${row.month===m?'selected':''}>${m}</option>`).join('')}</select></div>
+        <div class="form-group full"><label>Purpose / Details</label><input type="text" id="f_purpose" value="${esc(row.purpose)}"></div>
+        <div class="form-group"><label>Location</label><input type="text" id="f_loc" value="${esc(row.location)}"></div>
+        <div class="form-group"><label>Who (general)</label><input type="text" id="f_who" value="${esc(row.who)}"></div>
+        <div class="form-group"><label>Estimated (S$)</label><input type="number" id="f_est" value="${row.estimated??''}" min="0"></div>
+        <div class="form-group"><label>Final Cost (S$)</label><input type="number" id="f_fin" value="${row.final??''}" min="0" placeholder="Leave blank if unknown"></div>
+        <div class="form-group full" style="flex-direction:row;align-items:center;gap:10px">
+          <input type="checkbox" id="f_paid" ${row.paid?'checked':''} style="width:16px;height:16px">
+          <label for="f_paid" style="text-transform:none;letter-spacing:0;font-size:13px;color:var(--color-text-primary)">Mark as paid</label>
+        </div>
+        <div class="form-group full"><label>Notes</label><textarea id="f_notes">${esc(row.notes||'')}</textarea></div>
+      </div>
+      <div style="margin-bottom:1rem">
+        <div style="font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.4px;color:var(--color-text-secondary);margin-bottom:6px">Cost splits</div>
+        <div id="splitsContainer"></div>
+        <button class="btn" style="font-size:12px;margin-top:6px" onclick="addSplitRow()">+ Add split</button>
+      </div>
+      <div class="modal-btns">
+        <button class="btn" onclick="closeModal()">Cancel</button>
+        <button class="btn primary" onclick="saveRow()">Save</button>
+      </div>
+    </div>
+  </div>`;
+  renderSplitRows();
+}
+
+function renderSplitRows(){
+  const c=document.getElementById('splitsContainer');if(!c)return;
+  c.innerHTML=window._splits.map((s,i)=>`
+    <div style="display:flex;gap:6px;align-items:center;margin-bottom:5px">
+      <select onchange="window._splits[${i}].who=this.value" style="flex:0 0 110px;font-size:12px;padding:4px 6px;border:0.5px solid var(--color-border-tertiary,#ccc);border-radius:5px;background:var(--color-background-primary,#fff);color:var(--color-text-primary)">
+        ${['Tjad','Nicholas','Wolfgang','Company','Everyone'].map(p=>`<option ${s.who===p?'selected':''}>${p}</option>`).join('')}
+      </select>
+      <input type="number" placeholder="Amount" value="${s.amount||''}" min="0" oninput="window._splits[${i}].amount=parseFloat(this.value)||0" style="flex:1;font-size:12px;padding:4px 6px;border:0.5px solid var(--color-border-tertiary,#ccc);border-radius:5px;background:var(--color-background-primary,#fff);color:var(--color-text-primary)">
+      <input type="text" placeholder="Note (optional)" value="${esc(s.note||'')}" oninput="window._splits[${i}].note=this.value" style="flex:1.5;font-size:12px;padding:4px 6px;border:0.5px solid var(--color-border-tertiary,#ccc);border-radius:5px;background:var(--color-background-primary,#fff);color:var(--color-text-primary)">
+      <button onclick="removeSplitRow(${i})" style="background:none;border:none;cursor:pointer;color:#E24B4A;font-size:14px;padding:0 4px">✕</button>
+    </div>`).join('');
+}
+
+function addSplitRow(){window._splits.push({who:'Tjad',amount:0,note:''});renderSplitRows();}
+function removeSplitRow(i){window._splits.splice(i,1);renderSplitRows();}
+function closeModal(){document.getElementById('modalEl').style.display='none';document.getElementById('modalEl').innerHTML='';}
+
+function saveRow(){
+  const r={
+    id:editingId||nextId++,
+    category:document.getElementById('f_cat').value.trim(),
+    purpose:document.getElementById('f_purpose').value.trim(),
+    location:document.getElementById('f_loc').value.trim(),
+    who:document.getElementById('f_who').value.trim(),
+    month:document.getElementById('f_month').value,
+    estimated:num(document.getElementById('f_est').value),
+    final:num(document.getElementById('f_fin').value),
+    paid:document.getElementById('f_paid').checked,
+    notes:document.getElementById('f_notes').value.trim(),
+    splits:(window._splits||[]).filter(s=>s.amount>0),
+  };
+  if(editingId){const i=rows.findIndex(x=>x.id===editingId);rows[i]=r;}
+  else rows.push(r);
+  closeModal();render();
+}
+
+function editRow(id){openModal(id);}
+function deleteRow(id){if(confirm('Delete this expense?')){rows=rows.filter(r=>r.id!==id);render();}}
+
+function switchTab(tab,el){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tabTable').style.display=tab==='table'?'block':'none';
+  document.getElementById('tabMonthly').style.display=tab==='monthly'?'block':'none';
+}
+
+document.addEventListener('change',e=>{if(['filterMonth','filterCat','filterWho','filterPaid'].includes(e.target.id))renderTable();});
+render();
+</script>
+</body>
+</html>
